@@ -29,3 +29,14 @@ Run `npm test` to exercise simultaneous HTTP submissions, conflict rejection, st
 ## Known Limitations
 
 The server binds to localhost and assumes trusted demo users. It has no authentication, calendars, cancellation, reminders, CRM, or provider-specific scheduling. SQLite coordinates writers sharing one database file. The sample does not establish correctness across independently deployed replicas.
+
+## Decision alternatives
+
+- [SQLite transaction](../booking.mjs) vs. an in-memory lock. A transaction keeps the overlap check and insertion in the same write boundary and survives process restart. This serializes all writers and assumes a shared database file.
+- [Request key](../booking.mjs) vs. using the time as an identifier. A request key distinguishes a retry from a distinct booking attempt for the same time. The demo treats the key as local input and does not expose anonymous booking access outside localhost.
+- Fixed buffer vs. provider availability. Fixed durations keep the overlap rules testable. The production reference coordinated provider availability and a shared booking lock; this demo models only the timing rule and local host rotation.
+
+## Practice tasks for Yeuris
+
+1. Explain why checking for overlaps before opening the write transaction creates a race. Add a test for two sessions sharing one SQLite file.
+2. Add a structured error code for an occupied time and verify that replay of an existing booking retains the same response.

@@ -22,6 +22,13 @@ test('HTTP validation, concurrent conflict, retry and persisted allocation', asy
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ requestId, start }),
   });
+  assert.equal((await fetch(url, { method: 'PUT' })).status, 405);
+  assert.equal((await fetch(url, { method: 'POST', body: '{}' })).status, 415);
+  for (const [body, status] of [['{', 400], ['x'.repeat(4097), 413]]) {
+    assert.equal((await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+    })).status, status);
+  }
   const time = '2030-01-02T14:00:00Z';
   assert.equal((await post('invalid', '2030-02-30T14:00:00Z')).status, 400);
   const keys = ['one', 'two'];
@@ -40,8 +47,13 @@ test('HTTP validation, concurrent conflict, retry and persisted allocation', asy
   assert.equal(first.host, 'host-a');
   assert.equal((await second.json()).host, 'host-b');
   assert.equal((await (await fetch(url)).json()).length, 2);
+  const retryTime = '2030-01-02T15:00:00Z';
+  const parallelReplays = await Promise.all([post('parallel', retryTime), post('parallel', retryTime)]);
+  assert.deepEqual(parallelReplays.map(response => response.status).sort(), [200, 201]);
+  const receipts = await Promise.all(parallelReplays.map(response => response.json()));
+  assert.deepEqual(receipts[0], receipts[1]);
   store.close();
   store = openBookings(path, () => Date.parse('2031-01-01'));
   assert.deepEqual(store.book({ requestId: keys[winner], start: time }), { booking: first, replayed: true });
-  assert.equal(store.list().length, 2);
+  assert.equal(store.list().length, 3);
 });

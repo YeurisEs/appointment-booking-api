@@ -24,6 +24,8 @@ The server listens on `http://127.0.0.1:3001` and stores fictional bookings in t
 
 POST requires `Content-Type: application/json` and accepts `{"requestId":"demo-1","start":"2030-01-02T14:00:00Z"}`. Use a future UTC timestamp. The response contains `id`, `start`, `end`, and `host`. Reusing a key for a different time or requesting an overlapping slot returns `409`. Invalid input returns `400`, oversized bodies `413`, and unsupported media types `415`.
 
+Run the [HTTP example script](examples/requests.sh) against a fresh local demo with `bash examples/requests.sh`. It exercises creation, replay, buffer conflict, rotation and listing.
+
 ## Architecture
 ```mermaid
 flowchart LR
