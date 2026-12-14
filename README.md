@@ -6,14 +6,23 @@ An independent Node.js demonstration inspired by a real serverless booking integ
 I coordinated requirements for shared scheduling, seller assignment, rescheduling continuity, controlled releases and rollback. I performed manual acceptance tests and investigated integration failures with AI-assisted tools. This portfolio sample was prepared with AI support; it is not a claim of unaided authorship.
 
 ## Run locally
-Node.js 20+; no dependencies or credentials.
+Node.js 22.13 or later, with built-in SQLite. No dependencies or credentials.
 
 ```sh
 npm test
 npm start
 ```
 
-POST `/bookings` with JSON `{"requestId":"demo-1","start":"2030-01-02T14:00:00Z"}`. GET `/bookings` lists simulated bookings.
+The server listens on `http://127.0.0.1:3001` and stores fictional bookings in the ignored `data/bookings.sqlite` file.
+
+## HTTP API
+
+| Method and path | Response |
+| --- | --- |
+| `POST /bookings` | JSON booking with `201` on creation and `200` on replay |
+| `GET /bookings` | `200` with bookings ordered by start time |
+
+POST requires `Content-Type: application/json` and accepts `{"requestId":"demo-1","start":"2030-01-02T14:00:00Z"}`. Use a future UTC timestamp. The response contains `id`, `start`, `end`, and `host`. Reusing a key for a different time or requesting an overlapping slot returns `409`. Invalid input returns `400`, oversized bodies `413`, and unsupported media types `415`.
 
 ## Architecture
 ```mermaid
@@ -22,10 +31,10 @@ flowchart LR
  B --> C[Idempotency lookup]
  C --> D[Global conflict check]
  D --> E[Round robin]
- E --> F[In-memory store]
+ E --> F[(SQLite)]
 ```
 
-A repeated successful request returns its original booking; changed input under the same key conflicts. A global 20-minute meeting plus five-minute buffer prevents overlaps across hosts. State mutation is synchronous and only atomic within one Node process. Production requires transactional durable storage, authentication, availability checks and monitoring.
+A repeated successful request returns its original booking; changed input under the same key conflicts. A global 20-minute meeting plus five-minute buffer prevents overlaps across hosts. A SQLite write transaction encloses replay detection, overlap detection and host allocation. The transaction coordinates writers using the same local database. Production use would require authentication, availability checks, monitoring and a deployment-specific storage design.
 
 See [case study](docs/case-study.md) and the [frontend companion](https://github.com/YeurisEs/contractor-lead-generation-platform).
 
